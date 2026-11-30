@@ -280,9 +280,10 @@ npm run pull
 
 `--exclude`를 직접 붙이면 설정의 `pullExclude`를 **덮어씁니다**(경고 출력). 제외 목록은 설정 파일에 두고, 플래그는 일회성 예외에만 쓰세요.
 
-**특정 파일만 받을 때**
+**특정 파일·폴더만 받을 때** — 폴더는 재귀로 받고, 명시한 경로라 `pullExclude` 는 적용 안 됨
 ```bash
 npm run pull -- --paths="a.css,b.js,sub/c.html"
+npm run pull -- --paths="__uok__,__system__"   # pullExclude 에 있는 코어 폴더도 1회 받기
 ```
 
 **평소 작업 흐름**
@@ -311,7 +312,7 @@ npm run upload:changed
 |---|---|
 | `npm run init` | `.vscode/sftp.json`/`deploy/*.json`/`.env` 대화형 생성 |
 | `npm run pull` | `pullRemoteRoot` 전체 재귀 미러링 (+ 서버측 `.git` 자동 제거). `-- --exclude="a,b"`는 설정 덮어쓰기(경고) |
-| `npm run pull -- --paths="a,b,c"` | 지정 파일만 받기 |
+| `npm run pull -- --paths="a,b,c"` | 지정 파일·폴더만 받기 (폴더 재귀, pullExclude 미적용) |
 | `npm run upload:changed [-- <매니페스트이름>] [-- --force]` | 변경분 자동 감지 → 업로드 (기본 명령) |
 | `npm run upload` | 매니페스트 전체 업로드 |
 | `npm run track` | manifest 디렉토리를 `.gitignore` 추적 예외로 등록 (아래 참고) |
@@ -340,6 +341,11 @@ npm run upload:changed
 
 서버와 같은 PHP 버전을 내 컴퓨터에서 돌려 `http://localhost:<포트>/`로 확인하고 싶을 때. Docker Desktop이 설치돼 있어야 합니다.
 
+코어(`__uok__` · `__system__` 등)가 `pullExclude` 로 빠져 있으면 먼저 받으세요:
+```bash
+npx sftp-kit pull --paths="__uok__,__system__"
+```
+
 ```bash
 # DB 에 직접 붙을 수 있을 때 (공인 IP DB)
 npx sftp-kit docker:init --name=my-site --port=8080 --php=7.2 --db-host=<원격DB주소>
@@ -358,7 +364,7 @@ npm run dev                         # browser-sync — 저장하면 자동 새�
 | 파일 | 역할 |
 |---|---|
 | `docker-compose.yaml` | 컨테이너 이름 `<name>-web-1`, 포트, 웹 루트 볼륨, DB 프록시 주소 |
-| `_docker/Dockerfile` | `php:<버전>-apache` + 소스가 쓰는 확장(mysqli·gd·mbstring·zip·mcrypt) + socat. PHP 7.x면 Debian archive 저장소 전환 포함 |
+| `_docker/Dockerfile` | `php:<버전>-apache` + 소스가 쓰는 확장(mysqli·gd·mbstring·zip) + socat. PHP 7.x면 Debian archive 저장소 전환 + mcrypt 포함(8.x 는 제외 — `--mcrypt` / `--no-mcrypt` 로 강제) |
 | `_docker/docker-entrypoint-local.sh` | 소스가 `hostname=localhost`로 DB에 붙는 구조(CI3 계열)를 위해, 컨테이너 안 유닉스 소켓을 원격 DB로 중계(socat, 죽으면 자동 재기동) |
 | `_docker/db-proxy.sh` | `npm run db:status / db:fix` (+ 직결이면 `db:office / db:home`) — 프록시 타겟 전환·상태 확인 |
 | `_docker/htaccess.local` | 웹 루트 `.htaccess`에 https·www 강제 리다이렉트나 `SetEnv CI_ENV`가 있을 때만 — 그 줄만 뺀 사본을 컨테이너 안에서 `.htaccess` 위에 덮음(원본 무수정) |

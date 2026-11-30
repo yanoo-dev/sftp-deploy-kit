@@ -215,6 +215,7 @@ function main() {
     console.error('  --name        컨테이너 이름 앞부분(기본: 현재 폴더명)');
     console.error('  --port        localhost 포트(기본 8080) — 동시에 띄울 프로젝트끼리 다르게');
     console.error('  --php         서버 PHP 버전(기본 7.2). 7.x 면 Debian archive 저장소 블록 포함');
+    console.error('  --mcrypt      mcrypt 확장 강제 포함 · --no-mcrypt 강제 제외 (기본: PHP 7.x 만 포함)');
     console.error('  --db-port     원격 DB 포트(기본 3306) · --tunnel-port 맥 터널 포트(기본 13306)');
     console.error('  --watch       npm run dev 감시 폴더(기본: 웹 루트) · --no-dev browser-sync 생략 · --force 덮어쓰기');
     process.exit(dbHostFlag || tunnel ? 0 : 1);
@@ -233,6 +234,8 @@ function main() {
   const noDev = has('no-dev');
   const force = has('force');
   const legacy = php.startsWith('7.');
+  // mcrypt 는 PHP 7.x 서버에서만 기본 포함 — 8.x 는 서버에 없고 pecl 빌드도 깨질 수 있음
+  const mcrypt = has('no-mcrypt') ? false : (has('mcrypt') || legacy);
 
   const tpl = (f) => readFileSync(join(PACKAGE_ROOT, 'docker', f), 'utf8');
   const mountHtaccess = writeLocalHtaccess(webDir, force);
@@ -243,7 +246,10 @@ function main() {
     DB_PORT: tunnel ? tunnelPort : dbPort,
     PHP: php,
     LEGACY_APT: legacy ? LEGACY_APT : '',
-    MCRYPT: legacy ? '1.0.5' : '1.0.7',
+    MCRYPT_APT: mcrypt ? '    libmcrypt-dev \\\n' : '',
+    MCRYPT_PECL: mcrypt
+      ? `    && pecl install mcrypt-${legacy ? '1.0.5' : '1.0.7'} \\\n    && docker-php-ext-enable mcrypt \\\n`
+      : '',
     WEB_DIR: rootMode ? '.' : `./${webDir}`,
     HTACCESS_MOUNT: mountHtaccess ? HTACCESS_MOUNT : '',
   };

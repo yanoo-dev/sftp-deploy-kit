@@ -8,7 +8,7 @@ import { loadConfig, normalizeRoot } from './lib/config.js';
 /**
  * 원격 원본을 로컬 소스 폴더(cfg.localRoot, 기본 web) 아래로 내려받는다
  *
- * --paths 를 주면 그 파일들만 선택적으로 받고, 생략하면 remoteRoot 전체를
+ * --paths 를 주면 그 파일·폴더만 선택적으로 받고(폴더는 재귀, pullExclude 미적용), 생략하면 remoteRoot 전체를
  * localRoot 로 재귀 미러링한다. 전체 미러링은 로컬에 이미 같은 파일(크기+수정시각
  * 일치)이 있으면 건너뛴다(downloadDirDiff, 매번 전체 재전송하던 문제 해결).
  * --exclude="logs,tmp,sessions" 로 이름 일치하는 폴더/파일을 미러링에서 제외할 수
@@ -48,12 +48,33 @@ async function main() {
         const remote = `${remoteRoot}/${rel}`;
         const local = join(localRoot, rel);
         mkdirSync(dirname(local), { recursive: true });
-        await client.fastGet(remote, local);
-        markDeployed(local, rel);
-        console.log(`받음: ${remote} → ${local}`);
+        try {
+          await client.fastGet(remote, local);
+          markDeployed(local, rel);
+          console.log(`받음: ${remote} → ${local}`);
+        } catch (fileErr) {
+          // 파일이 아니면(폴더) 재귀 미러링 — SFTP/FTP 공통 list()/fastGet() 인터페이스 사용.
+          // 명시한 경로라 pullExclude 는 적용하지 않음 (예: __uok__ · __system__ 코어 1회 받기)
+          let count = 0;
+          try {
+            await downloadDirDiff(client, remote, local, {
+              onProgress: ({ action, source, destination, error }) => {
+                if (action === 'download') {
+                  count += 1;
+                  markDeployed(destination, relative(localRoot, destination));
+                } else if (action === 'error') {
+                  console.warn(`  ⚠️ 못 받음(건너뜀): ${source} — ${error.message}`);
+                }
+              },
+            });
+          } catch {
+            throw fileErr;
+          }
+          console.log(`받음(폴더): ${remote} → ${local} (${count}개)`);
+        }
       }
     });
-    console.log(`완료: ${paths.length}개 → ${localRoot}`);
+    console.log(`완료: ${paths.length}개 경로 → ${localRoot}`);
     return;
   }
 
