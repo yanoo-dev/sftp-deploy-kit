@@ -1,7 +1,7 @@
 import { dirname, join, relative } from 'node:path';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { withSftp } from './lib/sftp.js';
-import { downloadDirDiff } from './lib/download-diff.js';
+import { downloadDirDiff, fetchIfChanged } from './lib/download-diff.js';
 import { parseFlags } from './lib/args.js';
 import { loadConfig, normalizeRoot } from './lib/config.js';
 
@@ -22,11 +22,18 @@ import { loadConfig, normalizeRoot } from './lib/config.js';
  * 내용은 정의상 "지금 서버에 있는 그대로"라, deploy.js를 거친 적 없어도 이미
  * 배포 확인된 것으로 봐야 한다. 이걸 안 하면 pull만 받고 커밋하려 할 때
  * pre-commit 훅이 매번 "업로드 기록 없음"으로 잘못 막는다.
+ *
+ * source 가 Buffer 면 그 바이트를, 경로면 그 파일을 기록 — 줄바꿈만 달라 로컬을 유지한
+ * 경우에도 기준점은 서버 바이트 그대로 남겨 deploy:backup 의 드리프트 비교가 오탐하지 않게 함.
  */
-function markDeployed(localFile, rel) {
+function markDeployed(source, rel) {
   const dest = join('backups', '.last-deployed', rel);
   mkdirSync(dirname(dest), { recursive: true });
-  copyFileSync(localFile, dest);
+  if (Buffer.isBuffer(source)) {
+    writeFileSync(dest, source);
+  } else {
+    copyFileSync(source, dest);
+  }
 }
 
 async function main() {
@@ -49,19 +56,28 @@ async function main() {
         const local = join(localRoot, rel);
         mkdirSync(dirname(local), { recursive: true });
         try {
-          await client.fastGet(remote, local);
-          markDeployed(local, rel);
-          console.log(`받음: ${remote} → ${local}`);
+          const { result, remoteBuffer } = await fetchIfChanged(client, remote, local, null);
+          if (result === 'same') {
+            markDeployed(remoteBuffer, rel);
+            console.log(`같음(줄바꿈만 다름 · 로컬 유지): ${remote}`);
+          } else {
+            markDeployed(local, rel);
+            console.log(`받음: ${remote} → ${local}`);
+          }
         } catch (fileErr) {
           // 파일이 아니면(폴더) 재귀 미러링 — SFTP/FTP 공통 list()/fastGet() 인터페이스 사용.
           // 명시한 경로라 pullExclude 는 적용하지 않음 (예: __uok__ · __system__ 코어 1회 받기)
           let count = 0;
+          let same = 0;
           try {
             await downloadDirDiff(client, remote, local, {
-              onProgress: ({ action, source, destination, error }) => {
+              onProgress: ({ action, source, destination, error, remoteBuffer }) => {
                 if (action === 'download') {
                   count += 1;
                   markDeployed(destination, relative(localRoot, destination));
+                } else if (action === 'same') {
+                  same += 1;
+                  markDeployed(remoteBuffer, relative(localRoot, destination));
                 } else if (action === 'error') {
                   console.warn(`  ⚠️ 못 받음(건너뜀): ${source} — ${error.message}`);
                 }
@@ -70,7 +86,7 @@ async function main() {
           } catch {
             throw fileErr;
           }
-          console.log(`받음(폴더): ${remote} → ${local} (${count}개)`);
+          console.log(`받음(폴더): ${remote} → ${local} (${count}개 받음, ${same}개 줄바꿈만 달라 유지)`);
         }
       }
     });
@@ -107,15 +123,19 @@ async function main() {
   mkdirSync(localRoot, { recursive: true });
   let downloaded = 0;
   let skipped = 0;
+  let same = 0;
   const failed = [];
   await withSftp(async (client) => {
     await downloadDirDiff(client, remoteRoot, localRoot, {
       filter,
-      onProgress: ({ action, source, destination, error }) => {
+      onProgress: ({ action, source, destination, error, remoteBuffer }) => {
         if (action === 'download') {
           downloaded += 1;
           markDeployed(destination, relative(localRoot, destination));
           console.log(`받음(${downloaded}): ${source}`);
+        } else if (action === 'same') {
+          same += 1;
+          markDeployed(remoteBuffer, relative(localRoot, destination));
         } else if (action === 'error') {
           failed.push({ source, error });
           console.warn(`  ⚠️ 못 받음(건너뜀): ${source} — ${error.message}`);
@@ -126,7 +146,7 @@ async function main() {
     });
   });
   const excludeNote = excludeNames.size ? ` (제외: ${[...excludeNames].join(', ')})` : '';
-  console.log(`완료: ${downloaded}개 받음, ${skipped}개 동일해서 건너뜀 → ${remoteRoot} → ${localRoot}${excludeNote}`);
+  console.log(`완료: ${downloaded}개 받음, ${same}개 줄바꿈만 달라 유지, ${skipped}개 동일해서 건너뜀 →${remoteRoot} → ${localRoot}${excludeNote}`);
 
   if (failed.length > 0) {
     console.warn(`\n⚠️ ${failed.length}개 파일을 못 받고 건너뛰었습니다 — 목록(list)엔 있는데 실제로 없거나(서버측 삭제) 한글 파일명 인코딩 문제일 수 있습니다:`);

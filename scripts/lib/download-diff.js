@@ -1,8 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { extname, join } from 'node:path';
 
 // 서버/로컬 시계 오차 보정 — 60초 이내 mtime 차이는 같은 파일로 간주
 const MTIME_TOLERANCE_MS = 60 * 1000;
+
+// 줄바꿈 차이를 "같은 내용"으로 볼 텍스트 확장자 — 그 외는 바이트 그대로 비교
+const TEXT_EXTENSIONS = new Set([
+  '.html', '.htm', '.php', '.css', '.scss', '.js', '.cjs', '.mjs', '.json',
+  '.xml', '.svg', '.txt', '.md', '.csv', '.sql', '.ini', '.htaccess', '.tpl',
+]);
 
 /**
  * 원격 항목 하나를 { isDirectory, size, mtimeMs } 공통 형태로 정규화한다
@@ -38,6 +44,61 @@ function countBareLineFeeds(buffer) {
     }
   }
   return count;
+}
+
+/**
+ * 줄바꿈 무시 비교 대상인 텍스트 파일인지 판별
+ *
+ * 확장자 기준. `.htaccess` 처럼 확장자 없이 점으로 시작하는 파일명은 파일명 자체로 판별.
+ */
+function isTextPath(filePath) {
+  const name = filePath.split(/[\\/]/).pop();
+  const ext = extname(name) || name;
+  return TEXT_EXTENSIONS.has(ext.toLowerCase());
+}
+
+/**
+ * 줄바꿈 표기만 다른 같은 내용인지 비교
+ *
+ * 두 버퍼에서 CR(0x0d)을 빼고 비교 — LF/CRLF/섞인 줄바꿈을 모두 같은 내용으로 봄.
+ */
+function isSameIgnoringEol(a, b) {
+  const strip = (buf) => Buffer.from(buf.filter((byte) => byte !== 0x0d));
+  return strip(a).equals(strip(b));
+}
+
+/**
+ * 원격 파일을 받되, 텍스트 파일 내용이 로컬과 같으면 덮어쓰지 않음
+ *
+ * 항상 임시 파일로 먼저 받음 → 받다 끊겨도 로컬 원본이 깨지지 않음.
+ * 텍스트 + 로컬 존재 + 줄바꿈 무시 내용 같음 → 로컬 유지, mtime 만 원격 시각으로 맞춤
+ * (다음 pull 시각 규칙에 다시 안 걸림). 그 외 → 임시 파일로 교체.
+ * 임시 파일은 finally 에서 무조건 정리 — 찌꺼기가 upload:changed 에 잡히지 않게.
+ *
+ * 반환: { result: 'download' } | { result: 'same', remoteBuffer } — remoteBuffer 는
+ * 호출 쪽이 .last-deployed 기준점을 서버 바이트로 갱신할 때 사용.
+ */
+export async function fetchIfChanged(client, remotePath, localPath, mtimeMs) {
+  const tmpPath = `${localPath}.sftp-kit-tmp`;
+  try {
+    await client.fastGet(remotePath, tmpPath);
+
+    if (existsSync(localPath) && isTextPath(localPath)) {
+      const remoteBuffer = readFileSync(tmpPath);
+      if (isSameIgnoringEol(remoteBuffer, readFileSync(localPath))) {
+        if (mtimeMs != null) {
+          const time = new Date(mtimeMs);
+          utimesSync(localPath, time, time);
+        }
+        return { result: 'same', remoteBuffer };
+      }
+    }
+
+    renameSync(tmpPath, localPath);
+    return { result: 'download' };
+  } finally {
+    rmSync(tmpPath, { force: true });
+  }
 }
 
 /**
@@ -110,7 +171,7 @@ function shouldDownload(localPath, size, mtimeMs) {
  * list(dir)/fastGet(remote, local) 인터페이스가 같아 프로토콜과 무관하게 동작한다.
  *
  * options.filter(fullPath, isDir)가 false를 반환하는 항목은 제외한다.
- * options.onProgress({ action: 'download'|'skip', source, destination })로 진행상황을 받는다.
+ * options.onProgress({ action: 'download'|'same'|'skip'|'error', source, destination, remoteBuffer?, error? })로 진행상황을 받는다.
  */
 export async function downloadDirDiff(client, remoteDir, localDir, options = {}) {
   const { filter, onProgress } = options;
@@ -135,8 +196,8 @@ export async function downloadDirDiff(client, remoteDir, localDir, options = {})
 
     if (shouldDownload(localPath, size, mtimeMs)) {
       try {
-        await client.fastGet(remotePath, localPath);
-        onProgress?.({ action: 'download', source: remotePath, destination: localPath });
+        const { result, remoteBuffer } = await fetchIfChanged(client, remotePath, localPath, mtimeMs);
+        onProgress?.({ action: result, source: remotePath, destination: localPath, remoteBuffer });
       } catch (err) {
         // 목록(list)엔 있는데 실제 전송(fastGet)에서 없다고 나오는 경우가 있다
         // (한글 파일명 NFC/NFD 정규화 불일치, 목록 조회 이후 서버측 삭제 등).
