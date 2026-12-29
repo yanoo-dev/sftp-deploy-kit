@@ -57,7 +57,9 @@ npm install -D github:yanoo-dev/sftp-deploy-kit
 
 ---
 
-### STEP 3. 설정 파일 만들기
+### STEP 3. `.vscode/sftp.json` · `deploy` 설정 파일 만들기
+
+아래 명령이 `.vscode` 폴더와 설정 파일을 **자동으로 만듭니다.** 직접 만들 필요 없습니다.
 
 ```bash
 npx sftp-kit init
@@ -84,6 +86,20 @@ npx sftp-kit init
 [init] 완료. 다음 순서: …
 ```
 
+만들어졌는지 확인합니다. `.vscode`는 숨김 폴더라 `ls`만 치면 안 보입니다.
+
+```bash
+ls -a .vscode deploy
+```
+
+```
+.vscode:
+.  ..  sftp.json                          ← STEP 4에서 채울 파일
+
+deploy:
+.  ..  main.deploy.json  no-upload.txt    ← main.deploy.json 은 STEP 5에서 채움
+```
+
 > [!TIP]
 > **안 될 때**
 >
@@ -94,9 +110,13 @@ npx sftp-kit init
 
 ---
 
-### STEP 4. 접속 정보 입력
+### STEP 4. `.vscode/sftp.json` 접속 정보 입력
 
 파일을 열어 서버 담당자에게 받은 값을 채웁니다.
+
+```bash
+code .vscode/sftp.json      # VS Code 로 열기
+```
 
 📄 **`.vscode/sftp.json`**
 
@@ -123,7 +143,7 @@ npx sftp-kit init
 
 ---
 
-### STEP 5. 업로드 범위 입력
+### STEP 5. `deploy/<이름>.deploy.json` 업로드 범위 입력
 
 파일을 열어 내가 작업하는 폴더만 적습니다.
 
