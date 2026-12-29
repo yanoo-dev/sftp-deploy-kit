@@ -314,7 +314,7 @@ npm run upload:changed
 | `npm run pull` | `pullRemoteRoot` 전체 재귀 미러링 (+ 서버측 `.git` 자동 제거). `-- --exclude="a,b"`는 설정 덮어쓰기(경고) |
 | `npm run pull -- --paths="a,b,c"` | 지정 파일·폴더만 받기 (폴더 재귀, pullExclude 미적용) |
 | `npm run upload:changed [-- <매니페스트이름>] [-- --force]` | 변경분 자동 감지 → 업로드 (기본 명령) |
-| `npm run upload` | 매니페스트 전체 업로드 |
+| `npm run upload [-- --force]` | 매니페스트 전체 업로드 |
 | `npm run track` | manifest 디렉토리를 `.gitignore` 추적 예외로 등록 (아래 참고) |
 | `npm run deploy:check -- --page=<이름> [--only=path1,path2]` | 로컬 파일 존재 여부만 점검 (업로드 안 함) |
 | `npm run deploy:backup -- --page=<이름> [--only=path1,path2] [--force]` | 드리프트 체크 + 백업만 |
@@ -331,7 +331,7 @@ npm run upload:changed
 
 **`pull`은 파일 하나가 안 받아져도 전체가 죽지 않습니다** — 목록(list)엔 있는데 실제 전송에서 없다고 나오는 파일(한글 파일명 인코딩 문제, 목록 조회 이후 서버측 삭제 등)은 경고만 남기고 건너뛰며, 마지막에 못 받은 파일 목록을 모아서 보여줍니다(하나라도 있으면 exit code 1).
 
-**드리프트 체크** — `upload:changed`/`deploy`는 올리기 전에 원격 파일을 `backups/<시각>/`에 백업하면서 「우리가 마지막으로 배포한 내용」과 비교합니다. 다른 사람이 서버에서 직접 고친 파일이 있으면 중단하고 알려줍니다. 백업본을 로컬과 diff해서(`\r` 제거 후) 진짜 변경이면 로컬에 먼저 반영한 뒤 `-- --force`로 이어가세요. `--force`는 이 경고를 통과시키는 것이지 원격을 무시하고 덮어쓰라는 뜻이 아닙니다.
+**드리프트 체크** — `upload:changed`/`deploy`는 올리기 전에 원격 파일을 `backups/<시각>/`에 백업하면서 「우리가 마지막으로 배포한 내용」과 비교합니다. 다른 사람이 서버에서 직접 고친 파일이 있으면 중단하고 알려줍니다. 백업본을 로컬과 diff해서(`\r` 제거 후) 진짜 변경이면 로컬에 먼저 반영한 뒤 `-- --force`로 이어가세요. `--force`는 이 경고를 통과시키는 것이지 원격을 무시하고 덮어쓰라는 뜻이 아닙니다. 줄바꿈(CRLF/LF)만 다르거나 서버 내용이 git 마지막 커밋과 같으면 경고 없이 통과합니다. VS Code SFTP 확장으로 직접 올린 파일은 기준점이 갱신되지 않아 경고가 뜰 수 있습니다 — 올린 직후, 로컬을 더 고치기 전에 `npm run pull -- --paths="파일경로"`로 맞추세요(로컬을 고친 뒤 실행하면 서버 내용으로 덮어써집니다).
 
 **업로드 경로와 pull 경로가 다르면 경고합니다** — `.vscode/sftp.json`의 `remotePath`/`pullRemoteRoot`(또는 manifest의 `remoteRoot`)가 서로 다른 값이면 `deploy`/`deploy:check`/`deploy:backup` 실행 시 경고를 띄웁니다. 정상적으로 둘 다 같은 서버 폴더를 가리켜야 하며, 다르면 "pull로 받은 위치"와 "실제 배포되는 위치"가 어긋나는 설정 실수일 가능성이 높습니다.
 
@@ -388,7 +388,7 @@ npm run dev                         # browser-sync — 저장하면 자동 새�
 `upload:changed`는 바뀐 CSS/JS를 참조하는 HTML 안의 `파일명.css?time=…` 값을 오늘 시각으로 갱신하고, 그 HTML도 같이 올립니다. 이건 **HTML 소스에 `파일명?time=` 리터럴이 그대로 적혀 있을 때만** 동작합니다.
 
 - **PHP 등이 런타임에 경로를 조립하는 HTML**(`<?=$dir.'/'.$name?>.css?time=…`처럼 소스에 파일명 문자열이 없는 경우)은 매칭되지 않아 `?time=`이 영원히 안 바뀝니다 — 서버엔 새 파일, 방문자는 옛 캐시. 이런 구조에선 템플릿 쪽에서 `?v=<?=filemtime($path)?>`처럼 **파일 수정시각을 직접 붙이는 방식**을 쓰세요(키트가 손댈 일이 없어짐)
-- 매칭은 **파일명(basename) 기준**입니다. 여러 사이트가 같은 이름(`basic.css`)을 쓰면 한 사이트의 CSS를 올려도 다른 사이트 HTML의 `basic.css?time=`이 같이 갱신됩니다. 실제 피해는 없지만 "안 건드린 HTML이 업로드 목록에 뜨는" 이유가 이것입니다
+- 매칭은 **경로 기준**입니다. 이름이 같아도 폴더가 다르면(`/pages/a/css/basic.css` ↔ `/pages/b/css/basic.css`) 갱신하지 않습니다. 단, `<?=$gr_id?>` 같은 PHP 변수 폴더나 `../css/basic.css` 같은 상대경로는 어느 폴더인지 확정할 수 없어, 이름이 같은 다른 사이트 파일을 올릴 때도 같이 갱신될 수 있습니다(실제 피해 없음)
 
 ## SFTP / FTP
 `.vscode/sftp.json`(또는 `.env`)에 `"protocol": "sftp"` 또는 `"ftp"`를 넣어 접속 방식을 고를 수 있습니다(생략 시 `sftp`). 순수 FTP만 지원하는 서버라면 `"ftp"`로 설정하세요 — 포트 기본값도 각각 22 / 21로 자동 적용됩니다. FTP는 파일을 임시명 없이 직접 덮어쓰므로, 전송 중에 그 페이지를 열면 잘린 파일이 잠깐 보일 수 있습니다(새로고침하면 정상).
