@@ -68,6 +68,15 @@ function isSameIgnoringEol(a, b) {
 }
 
 /**
+ * 두 파일 내용이 같은지 비교
+ *
+ * 텍스트는 줄바꿈(CRLF/LF) 차이를 무시하고, 그 외는 바이트 그대로 비교한다.
+ */
+export function isSameContent(filePath, a, b) {
+  return isTextPath(filePath) ? isSameIgnoringEol(a, b) : a.equals(b);
+}
+
+/**
  * 원격 파일을 받되, 텍스트 파일 내용이 로컬과 같으면 덮어쓰지 않음
  *
  * 항상 임시 파일로 먼저 받음 → 받다 끊겨도 로컬 원본이 깨지지 않음.

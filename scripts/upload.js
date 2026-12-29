@@ -39,6 +39,7 @@ function main() {
   const manifests = getManifestNames();
   const argv = process.argv.slice(2);
   const onlyArg = argv.find((a) => a.startsWith('--only='));
+  const forceArgs = argv.includes('--force') ? ['--force'] : [];
   const positional = argv.find((a) => !a.startsWith('--'));
   const requested = normalizeName(positional);
   const page = resolveManifestName(manifests, requested);
@@ -73,7 +74,7 @@ function main() {
     runNodeScript('scripts/git-track.js');
   }
   runNodeScript('scripts/deploy-check.js', `--page=${page}`, ...onlyArgs);
-  runNodeScript('scripts/deploy-backup.js', `--page=${page}`, ...onlyArgs);
+  runNodeScript('scripts/deploy-backup.js', `--page=${page}`, ...onlyArgs, ...forceArgs);
   runNodeScript('scripts/deploy.js', `--page=${page}`, ...onlyArgs);
 
   console.log(`\n[upload] 완료: ${page}${onlyArg ? ' (일부만)' : ''}`);

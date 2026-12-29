@@ -1,9 +1,11 @@
-import { dirname, join } from 'node:path';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join, posix } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { withSftp } from './lib/sftp.js';
 import { loadConfig, resolveUploadRoot } from './lib/config.js';
 import { parseFlags, firstPositional } from './lib/args.js';
 import { loadDeployManifest, filterOnly, resolvePageName } from './lib/manifest.js';
+import { isSameContent } from './lib/download-diff.js';
 
 /**
  * 정렬 가능한 타임스탬프(YYYYMMDD_HHMMSS) 생성
@@ -15,6 +17,23 @@ function makeStamp() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
+/**
+ * 마지막 커밋(HEAD)에 있는 파일 내용을 읽음
+ *
+ * git 저장소가 아니거나 커밋에 없는 파일이면 null.
+ */
+function readFromHead(localRoot, rel) {
+  try {
+    const path = posix.join(localRoot.replace(/\\/g, '/'), rel);
+    return execFileSync('git', ['show', `HEAD:./${path}`], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -74,8 +93,15 @@ async function main() {
       saved += 1;
 
       const lastDeployedFile = join(lastDeployedRoot, rel);
-      if (existsSync(lastDeployedFile) && !readFileSync(lastDeployedFile).equals(readFileSync(local))) {
-        drifted.push(rel);
+      const remoteBuffer = readFileSync(local);
+      if (existsSync(lastDeployedFile) && !isSameContent(rel, readFileSync(lastDeployedFile), remoteBuffer)) {
+        // 서버 내용이 HEAD 와 같으면 이미 git 으로 받은 변경 → 통과 + 기준점 갱신
+        const head = readFromHead(manifest.localRoot, rel);
+        if (head && isSameContent(rel, head, remoteBuffer)) {
+          copyFileSync(local, lastDeployedFile);
+        } else {
+          drifted.push(rel);
+        }
       }
     }
   });
@@ -84,7 +110,9 @@ async function main() {
     console.error('\n⚠️  원격이 우리가 마지막으로 배포한 내용 이후 바뀐 파일이 있습니다 — 다른 사람이 이미 올렸을 수 있습니다:');
     drifted.forEach((rel) => console.error(`   - ${rel}`));
     if (!force) {
-      console.error(`\n내용을 확인한 뒤 계속하려면: npx sftp-kit deploy:backup --page=${v.page} --force`);
+      console.error('\n내용을 확인한 뒤 그대로 올리려면, 실행했던 명령에 --force 를 붙이세요:');
+      console.error(`   npx sftp-kit upload:changed ${v.page} --force`);
+      console.error(`   npx sftp-kit upload ${v.page} --only="파일경로" --force`);
       process.exit(1);
     }
     console.error('\n--force 지정됨 — 경고만 남기고 계속 진행합니다.');
