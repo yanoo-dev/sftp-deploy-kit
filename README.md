@@ -7,11 +7,20 @@ SFTP/FTP 서버와 로컬 폴더를 안전하게 맞추는 CLI 키트.
 - CSS/JS 캐시버스팅 자동 갱신
 - 업로드 안 된 변경의 커밋 차단
 
-**목차** — [빠른 시작](#빠른-시작) · [업데이트](#업데이트) · [평소 작업](#평소-작업) · [명령어](#명령어) · [설정](#설정) · [안전장치](#안전장치) · [루트 모드](#루트-모드) · [캐시버스팅](#캐시버스팅) · [로컬 PHP](#로컬-php-docker) · [AI 툴](#ai-코딩-툴-선택)
+**목차**
 
----
+| 처음이라면 | 쓰는 중이라면 | 상황별 |
+|---|---|---|
+| [🚀 빠른 시작](#quick-start) | [📅 평소 작업](#daily) | [📂 루트 모드](#root-mode) |
+| [🐳 로컬 PHP (Docker)](#docker) | [💻 명령어](#commands) | [🧹 캐시버스팅](#cache) |
+| [🔧 설정](#config) | [🔒 안전장치](#safety) | [🤖 AI 코딩 툴](#ai-tools) |
+| | [🔄 업데이트](#update) | |
 
-## 빠른 시작
+<br>
+
+<a id="quick-start"></a>
+
+## 🚀 빠른 시작
 
 처음 한 번만 위에서부터 순서대로 따라 하세요. 직접 하는 일은 **폴더 만들기와 설정 파일 2개 채우기**뿐입니다.
 
@@ -23,7 +32,9 @@ SFTP/FTP 서버와 로컬 폴더를 안전하게 맞추는 CLI 키트.
 | `deploy/<이름>.deploy.json` | `init`이 생성 → **직접 채움** | 3 · 5 |
 | `html/` | `pull`이 생성 | 6 |
 
-### 1. 폴더 만들기
+---
+
+### STEP 1. 폴더 만들기
 
 ```bash
 mkdir my-site && cd my-site && git init
@@ -32,17 +43,21 @@ mkdir my-site && cd my-site && git init
 
 - 이후 명령은 전부 이 폴더 안에서 실행합니다.
 - VS Code도 이 폴더를 열어야 SFTP 확장이 설정을 찾습니다.
-- `html/` 폴더는 만들지 마세요. 6단계에서 자동으로 생깁니다.
-- 저장소 루트가 곧 웹 루트라면 [루트 모드](#루트-모드)를 먼저 보세요.
+- `html/` 폴더는 만들지 마세요. STEP 6에서 자동으로 생깁니다.
+- 저장소 루트가 곧 웹 루트라면 [루트 모드](#root-mode)를 먼저 보세요.
 
-### 2. 키트 설치
+---
+
+### STEP 2. 키트 설치
 
 ```bash
 npm init -y        # package.json 이 없을 때만
 npm install -D github:yanoo-dev/sftp-deploy-kit
 ```
 
-### 3. 설정 파일 만들기
+---
+
+### STEP 3. 설정 파일 만들기
 
 ```bash
 npx sftp-kit init
@@ -69,16 +84,21 @@ npx sftp-kit init
 [init] 완료. 다음 순서: …
 ```
 
-**안 될 때**
+> [!TIP]
+> **안 될 때**
+>
+> - `Missing script: "init"` → 처음 한 번은 `npm run`이 아니라 `npx sftp-kit init`
+> - `이미 있음, 건너뜀` → 기존 파일이 있는 것. 그 파일을 그대로 채우면 됩니다
+> - 파일이 안 보임 → `.vscode`는 숨김 폴더. `ls -a`로 확인 (Finder는 `⌘ ⇧ .`)
+> - 질문이 안 나옴 → `npx sftp-kit init --context=html --manifest=main`
 
-- `Missing script: "init"` → 처음 한 번은 `npm run`이 아니라 `npx sftp-kit init`
-- `이미 있음, 건너뜀` → 기존 파일이 있는 것. 그 파일을 그대로 채우면 됩니다
-- 파일이 안 보임 → `.vscode`는 숨김 폴더. `ls -a`로 확인 (Finder는 `⌘ ⇧ .`)
-- 질문이 안 나옴 → `npx sftp-kit init --context=html --manifest=main`
+---
 
-### 4. 접속 정보 입력
+### STEP 4. 접속 정보 입력
 
-`.vscode/sftp.json`을 열어 서버 담당자에게 받은 값을 채웁니다.
+파일을 열어 서버 담당자에게 받은 값을 채웁니다.
+
+📄 **`.vscode/sftp.json`**
 
 ```json
 {
@@ -95,12 +115,19 @@ npx sftp-kit init
 }
 ```
 
-- `remotePath`와 `pullRemoteRoot`는 **같은 경로**로 적습니다.
-- FTP 서버면 `"protocol": "ftp"`, `"port": 21`로 바꿉니다.
+> [!IMPORTANT]
+> `remotePath`와 `pullRemoteRoot`는 **같은 경로**로 적습니다.
 
-### 5. 업로드 범위 입력
+> [!TIP]
+> FTP 서버면 `"protocol": "ftp"`, `"port": 21`로 바꿉니다.
 
-`deploy/<이름>.deploy.json`을 열어 내가 작업하는 폴더만 적습니다.
+---
+
+### STEP 5. 업로드 범위 입력
+
+파일을 열어 내가 작업하는 폴더만 적습니다.
+
+📄 **`deploy/<이름>.deploy.json`**
 
 ```json
 {
@@ -110,21 +137,28 @@ npx sftp-kit init
 }
 ```
 
-- `remoteRoot`는 4단계의 `remotePath`와 **같은 경로**로 적습니다.
+> [!IMPORTANT]
+> `remoteRoot`는 STEP 4의 `remotePath`와 **같은 경로**로 적습니다. 두 값이 다르면 `remoteRoot`가 우선합니다.
+
 - `directories`는 하위 폴더까지 포함합니다. `assets/*` 같은 와일드카드는 쓸 수 없습니다.
 - `files`는 파일 하나만 올릴 때 씁니다. 없으면 `[]`로 둡니다.
-- 폴더 구조를 모르면 6단계를 먼저 하고 돌아와서 채워도 됩니다.
+- 폴더 구조를 모르면 STEP 6을 먼저 하고 돌아와서 채워도 됩니다.
 
-### 6. 서버 파일 받기
+---
+
+### STEP 6. 서버 파일 받기
 
 ```bash
 npm run pull
-npm run deploy:check -- --page=<이름>   # 5단계에 적은 경로 확인
+npm run deploy:check -- --page=<이름>   # STEP 5에 적은 경로 확인
 ```
 
-### 7. 첫 커밋
+---
 
-**커밋 전에 비밀번호가 든 폴더를 제외하세요.**
+### STEP 7. 첫 커밋
+
+> [!WARNING]
+> **커밋 전에 비밀번호가 든 폴더를 제외하세요.** 이미 push했다면 **비밀번호부터 교체**한 뒤 저장소에서 제거하세요.
 
 ```bash
 grep -rl "password" html/__uok__/config html/application/config 2>/dev/null
@@ -133,8 +167,7 @@ echo "html/__uok__/" >> .gitignore
 git add -A && git commit -m "backup: 초기 pull"
 ```
 
-- 이미 push했다면 **비밀번호부터 교체**한 뒤 저장소에서 제거하세요.
-- 서버의 `.gitignore`가 작업 폴더를 제외하면 `upload:changed`가 변경을 찾지 못합니다. 한 번 강제로 추적하세요.
+서버의 `.gitignore`가 작업 폴더를 제외하면 `upload:changed`가 변경을 찾지 못합니다. 한 번 강제로 추적하세요.
 
 ```bash
 git ls-files html/assets | wc -l   # 0 이면 제외된 상태
@@ -142,7 +175,9 @@ git add -f html/assets html/pages/my-site
 git commit -m "track: 작업 폴더 추적"
 ```
 
-### 8. 원격 저장소 연결
+---
+
+### STEP 8. 원격 저장소 연결
 
 로컬에서만 쓰면 건너뜁니다.
 
@@ -152,10 +187,14 @@ git ls-remote origin                                # 이미 올라간 커밋이
 git push -u origin "$(git branch --show-current)"   # 아무것도 안 나왔을 때만
 ```
 
-- 목록이 나오면 바로 push하지 말고 `git fetch origin`으로 기존 커밋부터 확인하세요.
-- `main` push가 거부되면 `develop` 같은 작업 브랜치로 올립니다.
+> [!WARNING]
+> 목록이 나오면 바로 push하지 말고 `git fetch origin`으로 기존 커밋부터 확인하세요.
 
-### 9. 훅 설치 · 연결 확인
+`main` push가 거부되면 `develop` 같은 작업 브랜치로 올립니다.
+
+---
+
+### STEP 9. 훅 설치 · 연결 확인
 
 ```bash
 npm run hook:install
@@ -165,7 +204,9 @@ npm run upload:changed             # 목록 확인 → y
 git commit -am "test: 연결 확인"
 ```
 
-### 완성된 모양
+---
+
+### ✅ 완성된 모양
 
 ```
 my-site/                      ← 명령은 항상 여기서 실행
@@ -176,19 +217,24 @@ my-site/                      ← 명령은 항상 여기서 실행
 └─ html/                      ← 실제 작업 폴더 (서버와 같은 구조)
 ```
 
----
+<br>
 
-## 업데이트
+<a id="update"></a>
+
+## 🔄 업데이트
 
 ```bash
 npm update sftp-deploy-kit
 ```
 
+> [!NOTE]
 > npm 레지스트리에는 없습니다. 설치할 때는 반드시 `github:` 주소를 쓰세요.
 
----
+<br>
 
-## 평소 작업
+<a id="daily"></a>
+
+## 📅 평소 작업
 
 ```bash
 npm run pull             # 서버가 바뀌었을 수 있을 때
@@ -196,7 +242,9 @@ npm run upload:changed   # 수정 후 업로드 (목록 확인 → y)
 git commit               # 업로드 후 커밋
 ```
 
-- **업로드 → 커밋 순서를 지키세요.** 먼저 커밋한 파일은 `upload:changed` 목록에서 빠집니다.
+> [!IMPORTANT]
+> **업로드 → 커밋 순서를 지키세요.** 먼저 커밋한 파일은 `upload:changed` 목록에서 빠집니다.
+
 - 미커밋 파일이 모두 대상입니다. 남의 작업이 섞이지 않았는지 목록을 확인하세요.
 - `upload:changed`는 git 저장소에서만 동작합니다. git이 없으면 파일을 지정하세요.
 
@@ -206,9 +254,11 @@ npm run upload -- <이름> --only="css/layout.css,js/main.js"
 
 - 터미널 입력이 안 되는 환경(AI 에이전트 등)에서는 `yes | npm run upload:changed`로 실행합니다.
 
----
+<br>
 
-## 명령어
+<a id="commands"></a>
+
+## 💻 명령어
 
 `npm run`에서 옵션을 줄 때는 `--`를 한 번 넣습니다. `npx sftp-kit <명령>`으로 실행하면 `--` 없이 바로 적습니다.
 
@@ -244,9 +294,11 @@ npm run upload -- <이름> --only="css/layout.css,js/main.js"
 | `npm run remove-git` | 받은 폴더 안의 서버측 `.git` 제거 |
 | `npx sftp-kit <명령> --help` | 실행하지 않고 사용법만 출력 |
 
----
+<br>
 
-## 설정
+<a id="config"></a>
+
+## 🔧 설정
 
 ### `.vscode/sftp.json`
 
@@ -279,9 +331,11 @@ VS Code SFTP 확장과 함께 쓰는 파일입니다.
 
 `deploy/no-upload.txt`에 파일명이나 `*` 패턴을 한 줄에 하나씩 적으면 업로드와 git 추적에서 빠집니다.
 
----
+<br>
 
-## 안전장치
+<a id="safety"></a>
+
+## 🔒 안전장치
 
 ### 서버 변경 확인
 
@@ -293,6 +347,7 @@ VS Code SFTP 확장과 함께 쓰는 파일입니다.
 
 줄바꿈만 다르거나 서버 내용이 git 마지막 커밋과 같으면 통과합니다.
 
+> [!WARNING]
 > VS Code 확장으로 직접 올린 파일은 경고가 뜰 수 있습니다. **로컬을 더 고치기 전에** `npm run pull -- --paths="파일경로"`로 맞추세요. 고친 뒤 실행하면 서버 내용으로 덮어써집니다.
 
 ### 커밋 차단 훅
@@ -307,9 +362,11 @@ VS Code SFTP 확장과 함께 쓰는 파일입니다.
 
 업로드 경로와 `pullRemoteRoot`가 다르면 경고합니다. 특별한 이유가 없으면 같은 경로로 맞추세요.
 
----
+<br>
 
-## 루트 모드
+<a id="root-mode"></a>
+
+## 📂 루트 모드
 
 저장소 루트가 곧 웹 루트일 때 씁니다. (회사 GitLab 등)
 
@@ -337,13 +394,17 @@ cat >> .git/info/exclude <<'EOF'
 EOF
 ```
 
+> [!WARNING]
+> `pull`은 저장소 루트를 서버 내용으로 덮어씁니다. **먼저 커밋하세요.**
+
 - `init`은 `.gitignore` · `.gitattributes`를 수정합니다. 실행 후 `git diff`로 확인하고 되돌리세요.
-- `pull`은 저장소 루트를 서버 내용으로 덮어씁니다. **먼저 커밋하세요.**
 - 업로드 전에 현재 브랜치를 확인하세요.
 
----
+<br>
 
-## 캐시버스팅
+<a id="cache"></a>
+
+## 🧹 캐시버스팅
 
 업로드한 CSS/JS를 참조하는 HTML의 `?time=` 값을 갱신하고, 그 HTML도 함께 올립니다.
 
@@ -351,31 +412,122 @@ EOF
 - PHP가 파일명을 조립하면 갱신되지 않습니다. 템플릿에서 `?v=<?=filemtime($path)?>`를 쓰세요.
 - 이름이 같아도 폴더가 다르면 갱신하지 않습니다. 단, PHP 변수 폴더와 상대경로는 구분할 수 없어 함께 갱신될 수 있습니다.
 
+<br>
+
+<a id="docker"></a>
+
+## 🐳 로컬 PHP (Docker)
+
+서버와 같은 PHP 버전을 내 컴퓨터에서 돌려 `http://localhost:<포트>/`로 확인합니다.
+
+> [!WARNING]
+> **운영 DB에 직접 연결됩니다.** 읽기만 하고, 로컬에서 등록 · 수정 · 삭제하지 마세요.
+
+**준비물**
+
+- Docker Desktop 설치 · 실행
+- [빠른 시작](#quick-start)의 STEP 6까지 완료 (키트 설치 · 서버 파일 받기)
+
 ---
 
-## 로컬 PHP (Docker)
+### DOCKER STEP 1. 코어 폴더 받기
 
-서버와 같은 PHP 버전으로 사이트를 띄웁니다. Docker Desktop이 필요합니다.
-
-> **운영 DB에 직접 연결됩니다.** 로컬에서 등록 · 수정 · 삭제하지 마세요.
-
-### 실행
+`pullExclude`로 `__uok__` · `__system__`을 뺐다면 먼저 받습니다. 이미 있으면 건너뜁니다.
 
 ```bash
-# 코어 폴더를 pullExclude 로 뺐다면 먼저 받기
 npm run pull -- --paths="__uok__,__system__"
-
-# A. DB에 직접 접속할 수 있을 때
-npx sftp-kit docker:init --name=my-site --port=8080 --php=7.2 --db-host=<DB주소>
-
-# B. DB가 서버 안에서만 열릴 때
-npx sftp-kit docker:init --name=my-site --port=8082 --php=7.4 --db-tunnel
-npm run db:tunnel                # 다른 터미널에 켜두기
-
-docker compose up -d --build
-npm run db:status                # DB 연결 확인
-npm run dev                      # 저장하면 자동 새로고침
 ```
+
+---
+
+### DOCKER STEP 2. Docker 파일 만들기
+
+DB 접속 방식에 맞는 것 **하나만** 실행합니다.
+
+**A. DB에 직접 접속할 수 있을 때** (공인 IP DB)
+
+```bash
+npx sftp-kit docker:init --name=my-site --port=8080 --php=7.2 --db-host=<DB주소>
+```
+
+**B. DB가 서버 안에서만 열릴 때** (`user@localhost` 전용 계정)
+
+```bash
+npx sftp-kit docker:init --name=my-site --port=8082 --php=7.4 --db-tunnel
+npm run db:tunnel        # 다른 터미널에 계속 켜두기
+```
+
+> [!TIP]
+> `db:tunnel`은 `sftp.json`의 SSH 계정으로 서버에 들어가 DB에 연결합니다. 비밀번호와 개인키 모두 그대로 씁니다.
+
+---
+
+### DOCKER STEP 3. `docker-compose.yaml` 확인
+
+DOCKER STEP 2를 실행하면 프로젝트 루트에 **자동으로 생깁니다.** 직접 만들 필요 없이 값만 확인하세요.
+
+📄 **`docker-compose.yaml`** (A 방식 예시)
+
+```yaml
+name: my-site
+services:
+  web:
+    image: my-site-web
+    build: ./_docker                  # _docker/Dockerfile 로 이미지 생성
+    ports:
+      - "8080:80"                     # 앞 숫자가 브라우저 접속 포트
+    volumes:
+      - ./html:/var/www/html          # 내 작업 폴더 : 컨테이너 웹 루트
+    environment:
+      - CI_ENV=development
+      - DB_PROXY_HOST=<DB주소>
+      - DB_PROXY_PORT=3306
+```
+
+| 바꾸고 싶은 것 | 고칠 줄 |
+|---|---|
+| 접속 포트 | `ports`의 앞 숫자 (`"8090:80"`) |
+| 작업 폴더 | `volumes`의 앞 경로 (루트 모드는 `.`) |
+| DB 주소 · 포트 | `DB_PROXY_HOST` · `DB_PROXY_PORT` |
+
+B 방식(`--db-tunnel`)은 DB 값이 `host.docker.internal` · `13306`으로 들어갑니다. 고친 뒤에는 `docker compose up -d`를 다시 실행하세요.
+
+---
+
+### DOCKER STEP 4. 실행
+
+```bash
+docker compose up -d --build     # 첫 빌드는 3~10분
+npm run db:status                # "DB 연결 ✅" 확인
+```
+
+브라우저에서 `http://localhost:<포트>/`를 엽니다.
+
+---
+
+### DOCKER STEP 5. 저장하면 자동 새로고침
+
+```bash
+npm run dev
+```
+
+포트는 자동으로 정해집니다. (예: 8082 → 3002)
+
+---
+
+### 평소 켜고 끄기
+
+```bash
+npm run docker:up
+npm run docker:down
+```
+
+### 자동으로 처리되는 것
+
+- **웹 루트** — `sftp.json`의 `context`를 따릅니다. (`html` → `./html`, `.` → 저장소 루트)
+- **git 제외** — 루트 모드는 `.git/info/exclude`, 그 외는 `.gitignore`에 등록합니다.
+- **스크립트** — `db:status` · `db:fix` · `docker:up` · `docker:down` · `dev`와, 방식에 따라 `db:tunnel` 또는 `db:office` · `db:home`을 등록합니다.
+- **browser-sync** — 없으면 설치합니다.
 
 ### 옵션
 
@@ -384,7 +536,7 @@ npm run dev                      # 저장하면 자동 새로고침
 | `--name` | 컨테이너 이름 (기본: 폴더명, 프로젝트끼리 겹치면 안 됨) |
 | `--web-dir` | 웹 루트 (기본: `context`) |
 | `--db-port` / `--tunnel-port` | DB 포트(3306) / 터널 포트(13306) |
-| `--watch` / `--dev-port` | `dev` 감시 폴더 / 포트 |
+| `--watch` / `--dev-port` | `dev` 감시 폴더 / 포트 (루트 모드는 `--watch=pages`처럼 좁히기 권장) |
 | `--no-dev` | browser-sync 생략 |
 | `--mcrypt` / `--no-mcrypt` | mcrypt 포함 여부 (기본: 7.x만 포함) |
 | `--force` | 기존 파일 덮어쓰기 |
@@ -394,20 +546,23 @@ npm run dev                      # 저장하면 자동 새로고침
 | 파일 | 역할 |
 |---|---|
 | `docker-compose.yaml` | 포트 · 볼륨 · DB 주소 |
-| `_docker/Dockerfile` | PHP · Apache 이미지 |
+| `_docker/Dockerfile` | PHP · Apache 이미지 (mysqli · gd · mbstring · zip) |
 | `_docker/docker-entrypoint-local.sh` | `localhost` DB 접속을 원격 DB로 연결 |
 | `_docker/db-proxy.sh` | DB 연결 확인 · 전환 |
-| `_docker/htaccess.local` | https · www 리다이렉트를 뺀 사본 (필요할 때만) |
+| `_docker/htaccess.local` | https · www 리다이렉트를 뺀 사본 (필요할 때만, 원본은 그대로) |
 
-### 문제 해결
+### 안 될 때
 
-- **외부에서 DB 접속이 안 될 때** — `npm run db:home`(로컬 13306 터널 경유), 직접 연결은 `npm run db:office`
+- **재택 등 외부에서 DB 접속이 안 될 때 (A 방식)** — `npm run db:home`(로컬 13306 터널 경유), 직접 연결로 돌아올 때 `npm run db:office`
 - **Docker Hub 타임아웃** — 같은 Dockerfile로 만든 이미지가 있으면 `docker tag <기존이미지> <name>-web:latest` 후 `docker compose up -d`
-- **이전 구조에서 옮길 때** — 루트의 `Dockerfile` · `docker-entrypoint-local.sh` · `scripts/db-proxy.sh`와 기존 `db:*` 스크립트를 지우고 `docker:init --force`
+- **다른 CMS라서 안 맞을 때** — `_docker/Dockerfile`의 확장 목록을 소스에 맞게 수정
+- **이전 구조에서 옮길 때** — 루트의 `Dockerfile` · `docker-entrypoint-local.sh` · `scripts/db-proxy.sh`와 `package.json`의 기존 `db:*` 줄을 지우고 `docker:init --force`
 
----
+<br>
 
-## AI 코딩 툴 (선택)
+<a id="ai-tools"></a>
+
+## 🤖 AI 코딩 툴 (선택)
 
 AI 툴이 수정하는 동안 VS Code의 자동 다운로드를 끕니다. Claude Code는 `.claude/settings.json`에 추가하세요.
 
