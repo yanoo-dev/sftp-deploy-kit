@@ -7,49 +7,78 @@ SFTP/FTP 서버와 로컬 폴더를 안전하게 맞추는 CLI 키트.
 - CSS/JS 캐시버스팅 자동 갱신
 - 업로드 안 된 변경의 커밋 차단
 
-**목차** — [설치](#설치) · [빠른 시작](#빠른-시작) · [평소 작업](#평소-작업) · [명령어](#명령어) · [설정](#설정) · [안전장치](#안전장치) · [루트 모드](#루트-모드) · [캐시버스팅](#캐시버스팅) · [로컬 PHP](#로컬-php-docker) · [AI 툴](#ai-코딩-툴-선택)
-
----
-
-## 설치
-
-```bash
-npm init -y                                      # package.json 이 없을 때만
-npm install -D github:yanoo-dev/sftp-deploy-kit  # 설치
-npm update sftp-deploy-kit                       # 새 버전 받기
-```
-
-> npm 레지스트리에는 없습니다. 반드시 `github:` 주소로 설치하세요.
+**목차** — [빠른 시작](#빠른-시작) · [업데이트](#업데이트) · [평소 작업](#평소-작업) · [명령어](#명령어) · [설정](#설정) · [안전장치](#안전장치) · [루트 모드](#루트-모드) · [캐시버스팅](#캐시버스팅) · [로컬 PHP](#로컬-php-docker) · [AI 툴](#ai-코딩-툴-선택)
 
 ---
 
 ## 빠른 시작
 
-모든 명령은 프로젝트 루트에서 실행합니다. VS Code도 이 폴더를 열어야 SFTP 확장이 설정을 찾습니다.
+처음 한 번만 위에서부터 순서대로 따라 하세요. 직접 하는 일은 **폴더 만들기와 설정 파일 2개 채우기**뿐입니다.
 
-### 1. 폴더 준비
+| 폴더 · 파일 | 만드는 방법 | 단계 |
+|---|---|---|
+| `my-site/` | **직접** 생성 | 1 |
+| `package.json` · `node_modules/` | `npm` 명령 | 2 |
+| `.vscode/sftp.json` | `init`이 생성 → **직접 채움** | 3 · 4 |
+| `deploy/<이름>.deploy.json` | `init`이 생성 → **직접 채움** | 3 · 5 |
+| `html/` | `pull`이 생성 | 6 |
+
+### 1. 폴더 만들기
 
 ```bash
 mkdir my-site && cd my-site && git init
 # 저장소가 이미 있으면: git clone <주소> my-site && cd my-site
 ```
 
-위 [설치](#설치)를 진행합니다. 저장소 루트가 곧 웹 루트라면 [루트 모드](#루트-모드)를 먼저 보세요.
+- 이후 명령은 전부 이 폴더 안에서 실행합니다.
+- VS Code도 이 폴더를 열어야 SFTP 확장이 설정을 찾습니다.
+- `html/` 폴더는 만들지 마세요. 6단계에서 자동으로 생깁니다.
+- 저장소 루트가 곧 웹 루트라면 [루트 모드](#루트-모드)를 먼저 보세요.
 
-### 2. 초기화
+### 2. 키트 설치
+
+```bash
+npm init -y        # package.json 이 없을 때만
+npm install -D github:yanoo-dev/sftp-deploy-kit
+```
+
+### 3. 설정 파일 만들기
 
 ```bash
 npx sftp-kit init
-npx sftp-kit init --context=html --manifest=my-site   # 질문 없이 생성
 ```
 
-- 생성: `.vscode/sftp.json` · `deploy/<이름>.deploy.json` · `deploy/no-upload.txt` · `.env` · `backups/`
-- 등록: `package.json` 스크립트 · `.gitignore` · `.gitattributes`
-- 이미 있는 파일은 건너뜁니다.
+질문 두 개가 나옵니다. 그냥 Enter를 누르면 기본값이 들어갑니다.
 
-### 3. 접속 정보 입력
+| 질문 | 기본값 | 입력할 값 |
+|---|---|---|
+| 로컬 소스 폴더명 | `html` | 서버 파일을 받을 폴더 이름 |
+| 배포 매니페스트 이름 | `main` | 업로드 묶음 이름 (예: `my-site`) |
 
-`.vscode/sftp.json`
+정상이면 이렇게 나옵니다.
+
+```
+[init] 생성: .vscode/sftp.json (context: "html")
+[init] 생성: deploy/main.deploy.json
+[init] 생성: deploy/no-upload.txt
+[init] 생성: .env (폴백용 — …)
+[init] 생성: backups/.gitkeep
+[init] package.json scripts 등록: init, pull, upload:changed, …
+[init] .gitignore 추가: …
+[init] .gitattributes 추가: …
+[init] 완료. 다음 순서: …
+```
+
+**안 될 때**
+
+- `Missing script: "init"` → 처음 한 번은 `npm run`이 아니라 `npx sftp-kit init`
+- `이미 있음, 건너뜀` → 기존 파일이 있는 것. 그 파일을 그대로 채우면 됩니다
+- 파일이 안 보임 → `.vscode`는 숨김 폴더. `ls -a`로 확인 (Finder는 `⌘ ⇧ .`)
+- 질문이 안 나옴 → `npx sftp-kit init --context=html --manifest=main`
+
+### 4. 접속 정보 입력
+
+`.vscode/sftp.json`을 열어 서버 담당자에게 받은 값을 채웁니다.
 
 ```json
 {
@@ -66,9 +95,12 @@ npx sftp-kit init --context=html --manifest=my-site   # 질문 없이 생성
 }
 ```
 
-### 4. 업로드 범위 지정
+- `remotePath`와 `pullRemoteRoot`는 **같은 경로**로 적습니다.
+- FTP 서버면 `"protocol": "ftp"`, `"port": 21`로 바꿉니다.
 
-`deploy/<이름>.deploy.json`
+### 5. 업로드 범위 입력
+
+`deploy/<이름>.deploy.json`을 열어 내가 작업하는 폴더만 적습니다.
 
 ```json
 {
@@ -78,18 +110,19 @@ npx sftp-kit init --context=html --manifest=my-site   # 질문 없이 생성
 }
 ```
 
-- `remoteRoot`는 `remotePath`와 같은 경로로 적습니다.
+- `remoteRoot`는 4단계의 `remotePath`와 **같은 경로**로 적습니다.
 - `directories`는 하위 폴더까지 포함합니다. `assets/*` 같은 와일드카드는 쓸 수 없습니다.
-- 다른 담당자의 영역은 넣지 않습니다.
+- `files`는 파일 하나만 올릴 때 씁니다. 없으면 `[]`로 둡니다.
+- 폴더 구조를 모르면 6단계를 먼저 하고 돌아와서 채워도 됩니다.
 
-### 5. 서버 파일 받기
+### 6. 서버 파일 받기
 
 ```bash
 npm run pull
-npm run deploy:check -- --page=<이름>   # 매니페스트 경로 확인
+npm run deploy:check -- --page=<이름>   # 5단계에 적은 경로 확인
 ```
 
-### 6. 첫 커밋
+### 7. 첫 커밋
 
 **커밋 전에 비밀번호가 든 폴더를 제외하세요.**
 
@@ -109,13 +142,49 @@ git add -f html/assets html/pages/my-site
 git commit -m "track: 작업 폴더 추적"
 ```
 
-### 7. 훅 설치 · 연결 확인
+### 8. 원격 저장소 연결
+
+로컬에서만 쓰면 건너뜁니다.
+
+```bash
+git remote add origin <저장소 주소>
+git ls-remote origin                                # 이미 올라간 커밋이 있는지 확인
+git push -u origin "$(git branch --show-current)"   # 아무것도 안 나왔을 때만
+```
+
+- 목록이 나오면 바로 push하지 말고 `git fetch origin`으로 기존 커밋부터 확인하세요.
+- `main` push가 거부되면 `develop` 같은 작업 브랜치로 올립니다.
+
+### 9. 훅 설치 · 연결 확인
 
 ```bash
 npm run hook:install
-npm run upload:changed             # 파일 하나를 수정한 뒤 실행
+
+# 파일 하나를 수정한 뒤
+npm run upload:changed             # 목록 확인 → y
 git commit -am "test: 연결 확인"
 ```
+
+### 완성된 모양
+
+```
+my-site/                      ← 명령은 항상 여기서 실행
+├─ package.json
+├─ .vscode/sftp.json          ← 접속 정보 (git 제외)
+├─ deploy/<이름>.deploy.json  ← 업로드 범위 (git 제외)
+├─ backups/                   ← 업로드 전 자동 백업 (git 제외)
+└─ html/                      ← 실제 작업 폴더 (서버와 같은 구조)
+```
+
+---
+
+## 업데이트
+
+```bash
+npm update sftp-deploy-kit
+```
+
+> npm 레지스트리에는 없습니다. 설치할 때는 반드시 `github:` 주소를 쓰세요.
 
 ---
 
